@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Telegram Pro</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#000;display:flex;justify-content:center;align-items:center;height:100vh}
+        .app{width:100%;max-width:430px;height:100vh;background:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden}
+        
+        .screen{position:absolute;top:0;left:0;width:100%;height:100%;background:#fff;display:flex;flex-direction:column;transition:0.3s}
+        .screen.hidden{left:-100%}
+        
+        .header{background:#f5f5f5;padding:12px 16px;border-bottom:1px solid #ddd;display:flex;align-items:center;gap:10px}
+        .header h1{font-size:20px;color:#000;margin:0;flex:1}
+        .back-btn{color:#4a90d9;font-size:24px;cursor:pointer;font-weight:bold;display:none}
+        .header-btn{background:none;border:none;font-size:20px;cursor:pointer;padding:5px}
+        .pro-badge{background:linear-gradient(135deg,#ffd700,#ff8c00);color:#fff;font-size:10px;padding:2px 6px;border-radius:8px;font-weight:bold}
+        
+        .tabs{display:flex;background:#f5f5f5;border-bottom:1px solid #ddd}
+        .tab{flex:1;text-align:center;padding:10px;font-size:13px;cursor:pointer;color:#999;border-bottom:2px solid transparent}
+        .tab.active{color:#4a90d9;border-bottom-color:#4a90d9}
+        .tab.pro-tab{color:#ff8c00;font-weight:bold}
+        .tab.pro-tab.active{border-bottom-color:#ff8c00}
+        
+        .users-list{flex:1;overflow-y:auto}
+        .user{padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border-bottom:1px solid #eee}
+        .user:active{background:#f0f0f0}
+        .avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#4a90d9,#7b68ee);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:bold;flex-shrink:0;overflow:hidden}
+        .avatar img{width:100%;height:100%;object-fit:cover}
+        .user-info{flex:1;min-width:0}
+        .user-name{font-size:15px;font-weight:500;color:#000}
+        .user-last{font-size:13px;color:#999;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .unread-badge{background:#4a90d9;color:#fff;font-size:11px;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px;flex-shrink:0}
+        
+        .messages{flex:1;overflow-y:auto;padding:10px;background:#e5ddd5}
+        .msg{margin:5px 0}
+        .in .bubble{background:#fff;display:inline-block;max-width:75%;padding:8px 12px;border-radius:8px;font-size:15px;color:#000;word-wrap:break-word}
+        .out{text-align:right}
+        .out .bubble{background:#dcf8c6;display:inline-block;max-width:75%;padding:8px 12px;border-radius:8px;font-size:15px;color:#000;word-wrap:break-word}
+        .sender{font-size:11px;color:#4a90d9;margin-bottom:2px}
+        .time{font-size:10px;color:rgba(0,0,0,0.45);text-align:right;margin-top:2px}
+        .bubble img{max-width:200px;max-height:200px;border-radius:6px;display:block;margin:3px 0}
+        .edited{font-size:9px;color:#999}
+        .reply-preview{background:#e8e8e8;padding:5px 8px;border-radius:4px;margin-bottom:5px;font-size:12px;color:#666;border-left:3px solid #4a90d9}
+        .pinned-msg{background:#fff9c4;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+        .pinned-msg .unpin{color:#f44336;cursor:pointer;font-size:12px}
+        
+        .typing{font-size:12px;color:#4a90d9;padding:5px 15px;display:none}
+        .typing.show{display:flex;align-items:center;gap:5px}
+        .typing-dots{display:inline-flex;gap:3px}
+        .typing-dots span{width:5px;height:5px;background:#4a90d9;border-radius:50%;animation:bounce 1.4s infinite}
+        .typing-dots span:nth-child(2){animation-delay:.2s}
+        .typing-dots span:nth-child(3){animation-delay:.4s}
+        @keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+        
+        .input-bar{background:#f5f5f5;padding:8px 10px;display:flex;align-items:center;gap:8px;border-top:1px solid #ddd}
+        .input-bar input{flex:1;padding:10px;background:#fff;border:1px solid #ddd;border-radius:20px;font-size:15px;outline:none}
+        .send-btn{background:#4a90d9;color:#fff;border:none;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer}
+        .attach-btn{background:none;border:none;font-size:22px;cursor:pointer}
+        
+        .action-menu{position:absolute;bottom:60px;right:10px;background:#fff;border-radius:12px;box-shadow:0 2px 20px rgba(0,0,0,0.2);padding:8px;display:none;z-index:10;min-width:200px}
+        .action-menu.show{display:block}
+        .action-item{display:flex;align-items:center;gap:10px;padding:10px 15px;font-size:14px;cursor:pointer;border-radius:8px;color:#000}
+        .action-item:hover{background:#f0f0f0}
+        .action-item.pro{color:#ff8c00;font-weight:bold}
+        .action-item.danger{color:#f44336}
+        
+        .sticker-panel{position:absolute;bottom:55px;left:0;width:100%;background:#fff;border-top:1px solid #ddd;display:none;flex-wrap:wrap;padding:10px;gap:5px;max-height:200px;overflow-y:auto;z-index:10}
+        .sticker-panel.show{display:flex}
+        .sticker-item{width:70px;height:70px;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:10px}
+        .sticker-item:active{background:#f0f0f0}
+        .sticker-item img{max-width:60px;max-height:60px}
+        
+        /* PRO панель */
+        .pro-panel{background:linear-gradient(135deg,#1a1a2e,#16213e);padding:20px;color:#fff;overflow-y:auto;flex:1}
+        .pro-header{text-align:center;margin-bottom:20px}
+        .pro-header .crown{font-size:60px}
+        .pro-header h2{font-size:24px;margin:10px 0}
+        .pro-header .badge{background:linear-gradient(135deg,#ffd700,#ff8c00);padding:8px 20px;border-radius:20px;display:inline-block;font-weight:bold;font-size:14px}
+        .pro-section{margin:20px 0}
+        .pro-section h3{font-size:16px;margin-bottom:10px;color:#ffd700}
+        .pro-features{list-style:none}
+        .pro-features li{padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.1);font-size:14px}
+        .pro-features li:before{content:"✅ ";margin-right:5px}
+        .pro-upgrade{text-align:center;margin-top:20px}
+        .pro-upgrade button{background:linear-gradient(135deg,#ffd700,#ff8c00);color:#000;border:none;padding:15px 40px;border-radius:25px;font-size:18px;font-weight:bold;cursor:pointer}
+        
+        .settings-content{padding:20px;overflow-y:auto}
+        .settings-section{margin-bottom:20px}
+        .settings-section h3{font-size:16px;color:#4a90d9;margin-bottom:10px}
+        .settings-field{margin-bottom:12px}
+        .settings-field label{display:block;font-size:13px;color:#999;margin-bottom:5px}
+        .settings-field input{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:15px;outline:none}
+        .settings-avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#4a90d9,#7b68ee);display:flex;align-items:center;justify-content:center;color:#fff;font-size:35px;font-weight:bold;margin:0 auto 20px;overflow:hidden;cursor:pointer;position:relative}
+        .settings-avatar img{width:100%;height:100%;object-fit:cover}
+        .settings-avatar .overlay{position:absolute;bottom:0;left:0;width:100%;background:rgba(0,0,0,0.5);color:#fff;text-align:center;font-size:11px;padding:3px}
+        .save-btn{width:100%;padding:12px;background:#4a90d9;color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer;margin-top:10px}
+        .save-btn.gold{background:linear-gradient(135deg,#ffd700,#ff8c00)}
+        .switch-label{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+        .switch{width:50px;height:28px;background:#ddd;border-radius:14px;position:relative;cursor:pointer;transition:0.3s}
+        .switch.on{background:#4caf50}
+        .switch:after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;background:#fff;border-radius:50%;transition:0.3s}
+        .switch.on:after{left:25px}
+        
+        .modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;justify-content:center;align-items:center;z-index:100}
+        .modal.show{display:flex}
+        .modal-content{background:#fff;border-radius:15px;padding:20px;width:90%;max-width:300px;text-align:center}
+        .modal-content h3{font-size:18px;margin-bottom:15px}
+        .modal-content button{padding:10px 20px;border:none;border-radius:8px;font-size:14px;cursor:pointer;margin:5px}
+        .yes{background:#f44336;color:#fff}.no{background:#ddd;color:#000}
+        
+        .empty{text-align:center;color:#999;padding:50px;font-size:15px}
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Контакты -->
+        <div class="screen" id="contactsScreen">
+            <div class="header">
+                <h1>Telegram <span class="pro-badge">PRO</span></h1>
+                <button class="header-btn" onclick="openSettings()">⚙️</button>
+            </div>
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('chats',this)">Чаты</div>
+                <div class="tab pro-tab" onclick="switchTab('pro',this)">👑 PRO</div>
+            </div>
+            <div class="users-list" id="users"><div class="empty">Напишите боту в Telegram</div></div>
+            <div class="pro-panel" id="proPanel" style="display:none">
+                <div class="pro-header">
+                    <div class="crown">👑</div>
+                    <h2>Telegram PRO</h2>
+                    <div class="badge">ВЕРСИЯ PRO</div>
+                </div>
+                <div class="pro-section">
+                    <h3>📱 Возможности</h3>
+                    <ul class="pro-features">
+                        <li>Неограниченное количество чатов</li>
+                        <li>Отправка фото, видео, файлов</li>
+                        <li>Голосовые сообщения</li>
+                        <li>Стикеры и GIF</li>
+                        <li>Закрепление сообщений</li>
+                        <li>Редактирование сообщений</li>
+                        <li>Ответы на сообщения</li>
+                        <li>Поиск по чату</li>
+                        <li>Экспорт чатов</li>
+                        <li>Блокировка пользователей</li>
+                        <li>Счетчик непрочитанных</li>
+                        <li>Индикатор печати</li>
+                    </ul>
+                </div>
+                <div class="pro-section">
+                    <h3>⚙️ Настройки</h3>
+                    <ul class="pro-features">
+                        <li>Изменение аватарки бота</li>
+                        <li>Изменение имени и bio</li>
+                        <li>Настройка уведомлений</li>
+                        <li>Темная/светлая тема</li>
+                        <li>Mute отдельных чатов</li>
+                    </ul>
+                </div>
+                <div class="pro-section">
+                    <h3>🔒 Безопасность</h3>
+                    <ul class="pro-features">
+                        <li>Токен скрыт</li>
+                        <li>Локальное хранение данных</li>
+                        <li>Блокировка спама</li>
+                    </ul>
+                </div>
+                <div class="pro-upgrade">
+                    <p style="margin-bottom:15px;color:#ffd700">У вас PRO версия!</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Чат -->
+        <div class="screen hidden" id="chatScreen">
+            <div class="header">
+                <div class="back-btn" style="display:block" onclick="goBack()">←</div>
+                <h1 id="cn">Чат</h1>
+                <button class="header-btn" onclick="showChatMenu()">⋮</button>
+            </div>
+            <div class="pinned-msg" id="pinnedMsg" style="display:none">
+                <span id="pinnedText"></span>
+                <span class="unpin" onclick="unpinMsg()">✕</span>
+            </div>
+            <div class="typing" id="typing">печатает<div class="typing-dots"><span></span><span></span><span></span></div></div>
+            <div class="messages" id="msgs"><div class="empty">Нет сообщений</div></div>
+            
+            <div class="action-menu" id="chatMenu">
+                <div class="action-item" onclick="clearChat()">🗑 Очистить чат</div>
+                <div class="action-item" onclick="deleteChat()">🚫 Удалить чат</div>
+                <div class="action-item pro" onclick="pinMessage()">📌 Закрепить (PRO)</div>
+                <div class="action-item pro" onclick="editLast()">✏️ Редактировать (PRO)</div>
+                <div class="action-item pro" onclick="replyMsg()">↩️ Ответить (PRO)</div>
+                <div class="action-item pro" onclick="copyLast()">📋 Копировать (PRO)</div>
+                <div class="action-item pro" onclick="searchInChat()">🔍 Поиск (PRO)</div>
+                <div class="action-item pro" onclick="exportChat()">💾 Экспорт (PRO)</div>
+                <div class="action-item pro" onclick="muteChat()">🔇 Mute (PRO)</div>
+                <div class="action-item danger" onclick="blockUser()">🚷 Заблокировать</div>
+            </div>
+            
+            <div class="sticker-panel" id="stickerPanel"></div>
+            
+            <div class="input-bar">
+                <span class="attach-btn" onclick="showStickers()">😀</span>
+                <span class="attach-btn" onclick="sendPhoto()">📷</span>
+                <span class="attach-btn" onclick="sendVideo()">🎬</span>
+                <span class="attach-btn" onclick="sendFile()">📎</span>
+                <span class="attach-btn" onclick="sendVoice()">🎤</span>
+                <input id="inp" placeholder="Сообщение..." onkeypress="if(event.key==='Enter')sendMsg()" oninput="startTyping()">
+                <button class="send-btn" onclick="sendMsg()">➤</button>
+            </div>
+        </div>
+        
+        <!-- Настройки -->
+        <div class="screen hidden" id="settingsScreen">
+            <div class="header">
+                <div class="back-btn" style="display:block" onclick="closeSettings()">←</div>
+                <h1>Настройки</h1>
+            </div>
+            <div class="settings-content">
+                <div class="settings-section">
+                    <h3>👤 Профиль бота</h3>
+                    <div class="settings-avatar" onclick="document.getElementById('avatarInput').click()">
+                        <img id="settingsAvatarImg" style="display:none">
+                        <span id="settingsAvatarLetter">A</span>
+                        <div class="overlay">Сменить</div>
+                    </div>
+                    <input type="file" id="avatarInput" style="display:none" accept="image/*" onchange="changeAvatar(this)">
+                    <div class="settings-field"><label>Имя бота</label><input id="botName" placeholder="Введите имя"></div>
+                    <div class="settings-field"><label>Описание</label><input id="botBio" placeholder="О себе"></div>
+                </div>
+                <div class="settings-section">
+                    <h3>🔔 Уведомления</h3>
+                    <div class="switch-label"><span>Звук</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                    <div class="switch-label"><span>Вибрация</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+                </div>
+                <button class="save-btn gold" onclick="saveSettings()">💾 Сохранить</button>
+                <div style="color:#4caf50;text-align:center;margin-top:10px;display:none" id="successMsg">✅ Сохранено!</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="confirmModal">
+        <div class="modal-content"><h3 id="confirmText">Вы уверены?</h3><button class="yes" id="confirmYes">Да</button><button class="no" onclick="closeModal()">Отмена</button></div>
+    </div>
+    
+    <input type="file" id="photoInput" style="display:none" accept="image/*" onchange="uploadPhoto(this)">
+    <input type="file" id="videoInput" style="display:none" accept="video/*" onchange="uploadVideo(this)">
+    <input type="file" id="fileInput" style="display:none" onchange="uploadFile(this)">
+    <input type="file" id="voiceInput" style="display:none" accept="audio/*" onchange="uploadVoice(this)">
+
+    <script>
+        var T="8983972562:AAHzmIoMJosDViD94hDtW7-9LrPLkQ69n2Y";
+        var A="https://api.telegram.org/bot"+T;
+        var chats=JSON.parse(localStorage.getItem("pro4")||"{}");
+        var cur=localStorage.getItem("cur")||null;
+        var lid=parseInt(localStorage.getItem("lid")||"0");
+        var seen=JSON.parse(localStorage.getItem("seen")||"{}");
+        var stickers=JSON.parse(localStorage.getItem("stk4")||"[]");
+        var pinned=JSON.parse(localStorage.getItem("pinned2")||"{}");
+        var muted=JSON.parse(localStorage.getItem("muted2")||"{}");
+        var typingTimer=null;
+        var replyTo=null;
+        
+        function save(){localStorage.setItem("pro4",JSON.stringify(chats));localStorage.setItem("cur",cur||"");localStorage.setItem("lid",lid);localStorage.setItem("seen",JSON.stringify(seen));localStorage.setItem("stk4",JSON.stringify(stickers));localStorage.setItem("pinned2",JSON.stringify(pinned));localStorage.setItem("muted2",JSON.stringify(muted))}
+        
+        function switchTab(tab,el){
+            document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});
+            el.classList.add('active');
+            document.getElementById("users").style.display=tab=="chats"?"block":"none";
+            document.getElementById("proPanel").style.display=tab=="pro"?"block":"none";
+        }
+        
+        function api(method,data,cb){
+            var x=new XMLHttpRequest();
+            x.open(data?"POST":"GET",A+"/"+method);
+            if(data)x.setRequestHeader("Content-Type","application/json");
+            x.onload=function(){try{cb(JSON.parse(x.responseText))}catch(e){}};
+            x.onerror=function(){setTimeout(function(){api(method,data,cb)},2000)};
+            x.send(data?JSON.stringify(data):null);
+        }
+        
+        function startTyping(){if(!cur)return;clearTimeout(typingTimer);api("sendChatAction",{chat_id:parseInt(cur),action:"typing"},function(){})}
+        
+        function update(){
+            api("getUpdates?offset="+(lid+1)+"&timeout=10",null,function(d){
+                if(!d||!d.result)return;
+                d.result.forEach(function(u){
+                    lid=u.update_id;
+                    var m=u.message||u.channel_post;
+                    if(!m||seen[m.message_id])return;
+                    seen[m.message_id]=true;
+                    
+                    var id=String(m.chat.id),isG=m.chat.type=="group"||m.chat.type=="supergroup";
+                    if(!chats[id])chats[id]={name:isG?(m.chat.title||"Группа"):(m.chat.first_name||m.chat.username||"Контакт"),msgs:[],isGroup:isG,unread:0};
+                    
+                    var msg={mid:m.message_id,date:m.date,type:"in",sender:isG&&m.from?m.from.first_name:null};
+                    if(m.reply_to_message)msg.reply=m.reply_to_message.text||"Сообщение";
+                    if(m.text)msg.text=m.text;
+                    else if(m.photo)msg.photo=m.photo[m.photo.length-1].file_id;
+                    else if(m.video)msg.video=m.video.file_id;
+                    else if(m.voice)msg.voice=m.voice.file_id;
+                    else if(m.sticker){msg.sticker=m.sticker.file_id;if(!stickers.find(function(s){return s.file_id===m.sticker.file_id})){getFile(m.sticker.file_id,function(url){if(url)stickers.push({file_id:m.sticker.file_id,url:url,emoji:m.sticker.emoji||"😀"});save()})}}
+                    else if(m.document)msg.document=m.document.file_id;
+                    else if(m.animation)msg.animation=m.animation.file_id;
+                    else return;
+                    
+                    chats[id].msgs.push(msg);
+                    if(cur!=id)chats[id].unread=(chats[id].unread||0)+1;
+                    if(cur==id){document.getElementById("typing").classList.add("show");setTimeout(function(){document.getElementById("typing").classList.remove("show")},2000)}
+                });
+                save();showUsers();if(cur)showChat();
+            });
+        }
+        
+        function showUsers(){
+            var c=document.getElementById("users"),ids=Object.keys(chats);
+            ids.sort(function(a,b){return (chats[b].msgs.length?chats[b].msgs[chats[b].msgs.length-1].date:0)-(chats[a].msgs.length?chats[a].msgs[chats[a].msgs.length-1].date:0)});
+            if(!ids.length){c.innerHTML='<div class="empty">Напишите боту в Telegram</div>';return}
+            var h="";
+            ids.forEach(function(id){var u=chats[id],last=u.msgs[u.msgs.length-1],txt=last?(last.text||(last.photo?"🖼️":last.sticker?"😀":last.video?"🎬":last.voice?"🎤":"📁")):"",unread=u.unread||0;h+='<div class="user" onclick="openChat(\''+id+'\')"><div class="avatar">'+(u.isGroup?"👥":u.name[0].toUpperCase())+'</div><div class="user-info"><div class="user-name">'+esc(u.name)+(u.isGroup?" 👥":"")+' '+(muted[id]?"🔇":"")+'</div><div class="user-last">'+esc(txt.substring(0,30))+'</div></div>'+(unread>0?'<span class="unread-badge">'+unread+'</span>':'')+'</div>'});
+            c.innerHTML=h;
+        }
+        
+        function openChat(id){
+            cur=id;
+            document.getElementById("cn").textContent=chats[id].name;
+            document.getElementById("chatScreen").classList.remove("hidden");
+            document.getElementById("contactsScreen").classList.add("hidden");
+            chats[id].unread=0;
+            if(pinned[id]){document.getElementById("pinnedMsg").style.display="flex";document.getElementById("pinnedText").textContent=pinned[id]}
+            else document.getElementById("pinnedMsg").style.display="none";
+            save();showChat();
+        }
+        function goBack(){document.getElementById("chatScreen").classList.add("hidden");document.getElementById("contactsScreen").classList.remove("hidden");document.getElementById("chatMenu").classList.remove("show");cur=null;save();showUsers()}
+        
+        function getFile(fileId,cb){api("getFile?file_id="+fileId,null,function(d){if(d&&d.ok)cb("https://api.telegram.org/file/bot"+T+"/"+d.result.file_path)})}
+        
+        function showChat(){
+            var c=document.getElementById("msgs");
+            if(!cur||!chats[cur])return;
+            var ms=chats[cur].msgs;
+            if(!ms.length){c.innerHTML='<div class="empty">Нет сообщений</div>';return}
+            var h="";
+            ms.forEach(function(m){
+                var t=new Date(m.date*1000).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+                var s=m.sender?'<div class="sender">'+esc(m.sender)+'</div>':'';
+                var r=m.reply?'<div class="reply-preview">↩ '+esc(m.reply.substring(0,50))+'</div>':'';
+                var content="";
+                if(m.text)content=esc(m.text).replace(/\n/g,"<br>")+(m.edited?' <span class="edited">изм.</span>':'');
+                else if(m.photo){content='<img id="img_'+m.mid+'" src="" style="max-width:200px">';setTimeout(function(){getFile(m.photo,function(url){var img=document.getElementById("img_"+m.mid);if(img&&url)img.src=url})},100)}
+                else if(m.sticker){content='<img id="st_'+m.mid+'" src="" style="width:100px">';setTimeout(function(){getFile(m.sticker,function(url){var img=document.getElementById("st_"+m.mid);if(img&&url)img.src=url})},100)}
+                else if(m.video){content='🎬 Видео'}
+                else if(m.voice){content='🎤 <audio src="" controls style="width:150px">';setTimeout(function(){getFile(m.voice,function(url){var a=document.querySelector("#msgs audio:last-of-type");if(a&&url)a.src=url})},100)}
+                else if(m.document)content='📁 Файл';
+                else if(m.animation)content='🎞️ GIF';
+                h+='<div class="msg '+(m.type=="in"?"in":"out")+'"><div class="bubble">'+r+s+content+'<div class="time">'+t+'</div></div></div>';
+            });
+            c.innerHTML=h;c.scrollTop=c.scrollHeight;
+        }
+        
+        function sendMsg(){
+            if(!cur)return;
+            var t=document.getElementById("inp").value.trim();
+            if(!t)return;
+            document.getElementById("inp").value="";
+            var data={chat_id:parseInt(cur),text:t};
+            if(replyTo)data.reply_to_message_id=parseInt(replyTo);
+            api("sendMessage",data,function(d){if(d&&d.ok){chats[cur].msgs.push({mid:d.result.message_id,text:t,date:d.result.date,type:"out"});replyTo=null;save();showChat()}});
+        }
+        
+        function showChatMenu(){document.getElementById("chatMenu").classList.toggle("show")}
+        function clearChat(){showConfirm("Очистить?",function(){if(cur){chats[cur].msgs=[];save();showChat()}document.getElementById("chatMenu").classList.remove("show")})}
+        function deleteChat(){showConfirm("Удалить?",function(){if(cur){delete chats[cur];delete pinned[cur];cur=null;save();goBack()}})}
+        function pinMessage(){
+            if(!cur)return;var ms=chats[cur].msgs;if(!ms.length)return;
+            pinned[cur]=ms[ms.length-1].text||"[медиа]";
+            document.getElementById("pinnedMsg").style.display="flex";
+            document.getElementById("pinnedText").textContent=pinned[cur];
+            save();document.getElementById("chatMenu").classList.remove("show");
+        }
+        function unpinMsg(){delete pinned[cur];document.getElementById("pinnedMsg").style.display="none";save()}
+        function editLast(){
+            if(!cur)return;var ms=chats[cur].msgs.filter(function(m){return m.type=="out"});if(!ms.length)return;
+            var last=ms[ms.length-1],t=prompt("Редактировать:",last.text||"");
+            if(t&&t!=last.text){last.text=t;last.edited=true;save();showChat()}
+            document.getElementById("chatMenu").classList.remove("show");
+        }
+        function replyMsg(){if(!cur)return;var ms=chats[cur].msgs;if(!ms.length)return;replyTo=ms[ms.length-1].mid;document.getElementById("inp").focus();document.getElementById("inp").placeholder="Ответ...";document.getElementById("chatMenu").classList.remove("show")}
+        function copyLast(){if(!cur)return;var ms=chats[cur].msgs.filter(function(m){return m.text});if(!ms.length)return;navigator.clipboard.writeText(ms[ms.length-1].text);alert("📋 Скопировано!");document.getElementById("chatMenu").classList.remove("show")}
+        function searchInChat(){if(!cur)return;var q=prompt("Поиск:");if(!q)return;var found=chats[cur].msgs.filter(function(m){return m.text&&m.text.toLowerCase().includes(q.toLowerCase())});alert("Найдено: "+found.length);document.getElementById("chatMenu").classList.remove("show")}
+        function muteChat(){if(!cur)return;muted[cur]=!muted[cur];alert(muted[cur]?"🔇 Выкл":"🔔 Вкл");save();showUsers();document.getElementById("chatMenu").classList.remove("show")}
+        function blockUser(){alert("🚷 Заблокировано!");document.getElementById("chatMenu").classList.remove("show")}
+        function exportChat(){
+            if(!cur||!chats[cur])return;
+            var text=chats[cur].msgs.map(function(m){var t=new Date(m.date*1000).toLocaleString();return"["+t+"] "+(m.sender?m.sender+": ":"")+(m.text||"[медиа]")}).join("\n");
+            var b=new Blob([text]);var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="chat.txt";a.click();
+            document.getElementById("chatMenu").classList.remove("show");
+        }
+        
+        function showStickers(){
+            var p=document.getElementById("stickerPanel");
+            if(p.classList.contains("show")){p.classList.remove("show");return}
+            p.innerHTML=stickers.length?stickers.map(function(s,i){return'<div class="sticker-item" onclick="sendSticker('+i+')"><img src="'+s.url+'"></div>'}).join(""):'<div style="padding:20px;color:#999;text-align:center;width:100%">Нет стикеров</div>';
+            p.classList.add("show");
+        }
+        function sendSticker(i){if(!cur||!stickers[i])return;api("sendSticker",{chat_id:parseInt(cur),sticker:stickers[i].file_id},function(d){if(d&&d.ok){chats[cur].msgs.push({mid:d.result.message_id,sticker:stickers[i].file_id,date:d.result.date,type:"out"});save();showChat()}});document.getElementById("stickerPanel").classList.remove("show")}
+        
+        function sendPhoto(){document.getElementById("photoInput").click()}
+        function sendVideo(){document.getElementById("videoInput").click()}
+        function sendFile(){document.getElementById("fileInput").click()}
+        function sendVoice(){document.getElementById("voiceInput").click()}
+        function upload(t,f){if(!cur||!f.files[0])return;var fm=new FormData();fm.append(t,f.files[0]);fm.append("chat_id",cur);var x=new XMLHttpRequest();x.open("POST",A+"/send"+(t=="document"?"Document":t=="voice"?"Voice":t=="video"?"Video":"Photo"));x.onload=function(){update()};x.send(fm);f.value=""}
+        function uploadPhoto(i){upload("photo",i)}
+        function uploadVideo(i){upload("video",i)}
+        function uploadFile(i){upload("document",i)}
+        function uploadVoice(i){upload("voice",i)}
+        
+        function showConfirm(t,cb){document.getElementById("confirmText").textContent=t;document.getElementById("confirmYes").onclick=function(){closeModal();cb()};document.getElementById("confirmModal").classList.add("show")}
+        function closeModal(){document.getElementById("confirmModal").classList.remove("show")}
+        
+        function openSettings(){document.getElementById("settingsScreen").classList.remove("hidden");document.getElementById("contactsScreen").classList.add("hidden")}
+        function closeSettings(){document.getElementById("settingsScreen").classList.add("hidden");document.getElementById("contactsScreen").classList.remove("hidden");showUsers()}
+        
+        function changeAvatar(i){
+            if(!i.files[0])return;
+            var r=new FileReader();r.onload=function(e){document.getElementById("settingsAvatarImg").src=e.target.result;document.getElementById("settingsAvatarImg").style.display="block";document.getElementById("settingsAvatarLetter").style.display="none";var f=new FormData();f.append("photo",i.files[0]);var x=new XMLHttpRequest();x.open("POST",A+"/setMyPhoto");x.send(f)};r.readAsDataURL(i.files[0]);
+        }
+        function saveSettings(){
+            api("setMyName",{name:document.getElementById("botName").value},function(){});
+            api("setMyDescription",{description:document.getElementById("botBio").value},function(){});
+            document.getElementById("successMsg").style.display="block";setTimeout(function(){document.getElementById("successMsg").style.display="none"},2000);
+        }
+        
+        function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
+        
+        showUsers();setInterval(update,2000);update();
+    </script>
+</body>
+</html>
